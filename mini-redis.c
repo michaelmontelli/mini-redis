@@ -12,15 +12,20 @@ typedef struct {
     cmd_fn fn;
 } cmd;
 
-static map MAP;
+static map *MAP;
 
 static void cmd_set(char *arg1, char *arg2) {
-    map_set(&MAP, arg1, arg2);
+    map_set(MAP, arg1, arg2);
 }
 
 static void cmd_get(char *arg1, char *arg2) {
     (void) arg2; // GET takes a single argument
-    map_get(&MAP, arg1);
+    const char *val = map_get(MAP, arg1);
+    if (val == NULL) {
+        printf("ERR: key not found\n");
+    } else {
+        printf("%s\n", val);
+    }
 }
 
 static const cmd CMDS[] = {
@@ -31,6 +36,12 @@ static const cmd CMDS[] = {
 
 
 int main(void) {
+    MAP = map_create();
+    if (MAP == NULL) {
+        fprintf(stderr, "failed to create map\n");
+        return 1;
+    }
+
     char *line = NULL;
     size_t linecap = 0;
     ssize_t linelen;
@@ -54,6 +65,7 @@ int main(void) {
     }
 
     free(line);
+    map_destroy(MAP);
 
     return 0;
 }
