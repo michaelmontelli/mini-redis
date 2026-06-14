@@ -164,6 +164,35 @@ const char *map_get(const map *m, const char *key) {
     return e ? e->val : NULL;
 }
 
+
+int map_delete(map *m, const char *key) {
+    int bucket_idx = get_bucket_index(key, m->nbuckets);
+
+    map_entry *prev = NULL;
+    map_entry *e = m->buckets[bucket_idx];
+    while (e != NULL) {
+        if (strcmp(e->key, key) == 0) {
+            free(e->key);
+            free(e->val);
+            if (prev != NULL) {
+                prev->next = e->next;
+            } else {
+                m->buckets[bucket_idx] = e->next;
+            }
+            free(e);
+
+            m->size--;
+
+            return 1; // one entry removed
+        }
+
+        prev = e;
+        e = e->next;
+    }
+
+    return 0; // key not found
+}
+
 #ifdef MAP_TEST
 int main(void) {
     map *m = map_create();

@@ -6,7 +6,7 @@
 
 #define DELIMS " \t\r\n" // token separators for a command line
 
-typedef void (*cmd_fn)(char *arg1, char *arg2);
+typedef void (*cmd_fn)(const char *arg1, const char *arg2);
 typedef struct {
     const char *name;
     cmd_fn fn;
@@ -14,12 +14,20 @@ typedef struct {
 
 static map *MAP;
 
-static void cmd_set(char *arg1, char *arg2) {
+static void cmd_set(const char *arg1, const char *arg2) {
+    if (arg1 == NULL || arg2 == NULL) {
+        printf("ERR: SET requires a key and a value\n");
+        return;
+    }
     map_set(MAP, arg1, arg2);
 }
 
-static void cmd_get(char *arg1, char *arg2) {
+static void cmd_get(const char *arg1, const char *arg2) {
     (void) arg2; // GET takes a single argument
+    if (arg1 == NULL) {
+        printf("ERR: GET requires a key\n");
+        return;
+    }
     const char *val = map_get(MAP, arg1);
     if (val == NULL) {
         printf("ERR: key not found\n");
@@ -28,9 +36,20 @@ static void cmd_get(char *arg1, char *arg2) {
     }
 }
 
+static void cmd_del(const char *arg1, const char *arg2) {
+    (void) arg2; // DEL takes a single argument
+    if (arg1 == NULL) {
+        printf("ERR: DEL requires a key\n");
+        return;
+    }
+    int deleted = map_delete(MAP, arg1);
+    printf("%d\n", deleted);
+}
+
 static const cmd CMDS[] = {
     { "SET", cmd_set },
     { "GET", cmd_get },
+    { "DEL", cmd_del },
     { NULL, NULL },
 };
 

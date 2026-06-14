@@ -34,4 +34,10 @@ void map_set(map *m, const char *key, const char *val);
  */
 const char *map_get(const map *m, const char *key);
 
+/*
+ * Delete the entry for `key`. Returns the number of entries removed
+ * (1 if the key was present, 0 otherwise).
+ */
+int map_delete(map *m, const char *key);
+
 #endif /* MAP_H */
