@@ -1,0 +1,23 @@
+# Mini-Redis — Next Steps
+
+- [x] Fix the blank-line crash (NULL command guard)
+- [x] Build a hash map by hand (replace the array map)
+- [x] Add DEL
+- [x] Add a TCP server
+  - [x] Replace getline with a raw read()-based line reader (per-fd buffer, framing, max-line cap)
+  - [x] Make the core fd-in / fd-out (extract serve_connection; thread out_fd through handlers via dprintf)
+  - [x] Verify the stdin path still works with piped input
+  - [x] Socket setup: socket / bind / listen / accept on 127.0.0.1:6379
+  - [x] Feed client_fd into the same reader + dispatch; replies go to client_fd
+- [x] Concurrency: thread-per-client + mutex on the map (TSan-clean)
+- [x] Modular refactor: commands.c + server.h + server_threaded.c + --mode enum (repl|thread)
+- [ ] RESP protocol (enables redis-cli / redis-benchmark)
+- [ ] Concurrency: thread pool + work queue
+- [ ] Concurrency: event-loop iteration (kqueue)
+- [ ] Benchmark all three concurrency models back-to-back (redis-benchmark, vary concurrency)
+  - fairness: same machine/workload/keyspace; warmup run; multiple trials → median; vary only concurrency
+  - expected story: thread-per-client degrades at high conn counts; pool stabilizes; event loop scales best
+- [ ] Charts + comparison write-up (throughput & p99 vs concurrency)
+- [ ] LRU eviction (O(1): hash map + linked list)
+- [ ] TTL / key expiry
+- [ ] Persistence (append-only log) — optional
