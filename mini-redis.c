@@ -7,6 +7,8 @@
 #include <signal.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
+#include <pthread.h>
+#include <stdint.h>
 #include "map.h"
 
 #define DELIMS " \t\r\n" // token separators for a command line
@@ -21,13 +23,16 @@ typedef struct {
 } cmd;
 
 static map *MAP;
+static pthread_mutex_t map_lock = PTHREAD_MUTEX_INITIALIZER; // guards all access to MAP
 
 static void cmd_set(int out_fd, const char *arg1, const char *arg2) {
     if (arg1 == NULL || arg2 == NULL) {
         dprintf(out_fd, "ERR: SET requires a key and a value\n");
         return;
     }
+    pthread_mutex_lock(&map_lock);
     map_set(MAP, arg1, arg2);
+    pthread_mutex_unlock(&map_lock);
 }
 
 static void cmd_get(int out_fd, const char *arg1, const char *arg2) {
@@ -36,11 +41,21 @@ static void cmd_get(int out_fd, const char *arg1, const char *arg2) {
         dprintf(out_fd, "ERR: GET requires a key\n");
         return;
     }
-    const char *val = map_get(MAP, arg1);
-    if (val == NULL) {
+
+    char *val_copy = NULL;
+    pthread_mutex_lock(&map_lock);
+    {
+        // SCOPE TO MAKE SURE WE DON'T USE VAL OUTSIDE OF VALID SCOPE
+        const char *val = map_get(MAP, arg1); // pointer into the map; valid only while locked
+        if (val != NULL) val_copy = strdup(val);
+    }
+    pthread_mutex_unlock(&map_lock);
+
+    if (val_copy == NULL) {
         dprintf(out_fd, "ERR: key not found\n");
     } else {
-        dprintf(out_fd, "%s\n", val);
+        dprintf(out_fd, "%s\n", val_copy);
+        free(val_copy); // Important to free
     }
 }
 
@@ -50,7 +65,10 @@ static void cmd_del(int out_fd, const char *arg1, const char *arg2) {
         dprintf(out_fd, "ERR: DEL requires a key\n");
         return;
     }
+    pthread_mutex_lock(&map_lock);
     int deleted = map_delete(MAP, arg1);
+    pthread_mutex_unlock(&map_lock);
+
     dprintf(out_fd, "%d\n", deleted);
 }
 
@@ -111,6 +129,13 @@ static void serve_connection(int in_fd, int out_fd) {
     }
 }
 
+static void *request_thread(void *arg) {
+    int fd = (int)(intptr_t)arg;
+    serve_connection(fd, fd);
+    close(fd);
+    return NULL;
+}
+
 int main(int argc, char **argv) {
     int repl_mode = (argc > 1 && strcmp(argv[1], "--repl") == 0);
 
@@ -147,15 +172,21 @@ int main(int argc, char **argv) {
             perror("listen");
             return 1;
         }
-        int client_fd = accept(listen_fd, NULL, NULL); // The two nulls are out params for the connected address, the address struct and its length
-        if (client_fd == -1) {
-            perror("accept");
-            return 1;
+
+        for (;;) {
+            int client_fd = accept(listen_fd, NULL, NULL); // The two nulls are out params for the connected address, the address struct and its length
+            if (client_fd == -1) {
+                perror("accept");
+                continue;
+            }
+
+            pthread_t t;
+            if (pthread_create(&t, NULL, request_thread, (void *)(intptr_t)client_fd) != 0) {
+                close(client_fd);
+                continue;
+            }
+            pthread_detach(t); // Fire and forget, let OS cleanup thread
         }
-
-        serve_connection(client_fd, client_fd);
-
-        close(client_fd);
         close(listen_fd);
     }
 
